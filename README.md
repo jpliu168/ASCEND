@@ -87,6 +87,7 @@ To install exactly one arrangement without the menu:
 ./install.sh hazel        # NCSU Hazel only
 ./install.sh ncshare      # NCShare only
 ./install.sh hurricane    # MEAS single-GPU box only
+./install.sh colab        # Google Colab GPU (any Google account, ephemeral runtime)
 ./install.sh add          # link YOUR OWN HPC or workstation (any campus)
 ./install.sh router       # just the ascend-all front door
 ./install.sh web          # ascend-web, the browser chat UI (see "Web interface" below)
@@ -108,6 +109,7 @@ Verify from a **new** terminal:
 ascend-hazel --check        # socket probe, login node, Slurm, tools
 ascend-ncshare --check      # both proxy aliases end to end
 ascend-hurricane --check    # box, GPU, claude, tmux
+ascend-colab --check        # requests/reuses a Colab runtime, shows its GPU
 ascend-all                  # the router: probe and recommendation
 ```
 
@@ -122,6 +124,7 @@ ascend-all                  # the router: probe and recommendation
 | `ascend-hazel` | NCSU Hazel HPC | your laptop | multiplexed SSH to `login.hpc.ncsu.edu`; login node used only for scheduling and environment builds, all compute inside Slurm with typed GPU requests such as `--gres=gpu:l40s:1` |
 | `ascend-ncshare` | NCShare (Duke/NC State) | your laptop | the `ncshare-agent` and `ncshare-agent-gpu` proxy aliases, which provision or reuse a Slurm job per command |
 | `ascend-hurricane` | MEAS single-GPU box (RTX PRO 6000 Blackwell, about 98 GB) | your laptop | direct SSH; no scheduler, so work runs in place, one heavy job at a time |
+| `ascend-colab` | Google Colab GPU (T4 free tier; L4/A100 by entitlement) | your laptop | SSH over the official [google-colab-cli](https://github.com/googlecolab/google-colab-cli) bridge (`colab-gpu` alias); ephemeral runtime — no scheduler, results sync back |
 | `ascend-dcc`* | Duke DCC | your laptop or the DCC login node | `./install.sh add` with `dcc-login.oit.duke.edu`; multiplexed SSH, all compute inside Slurm |
 | `ascend-longleaf`* | UNC Longleaf | your laptop or the Longleaf login node | `./install.sh add` with `longleaf.unc.edu`; multiplexed SSH, all compute inside Slurm |
 | `ascend-<yourhpc>`* | your own HPC or workstation | your laptop or the machine itself (you choose during setup) | `./install.sh add` — the wizard creates the multiplexed alias, detects Slurm/GPU/CPU, and deploys the harness |
@@ -215,6 +218,7 @@ You need an account on at least one resource before installing:
 * **Hazel** a Unity ID in an HPC project, such that `ssh <unityID>@login.hpc.ncsu.edu` works
 * **NCShare** an NCShare username with a `/work/<user>` directory
 * **hurricane** an account on the box (NC State MEAS)
+* **Google Colab** any Google account — no campus account at all. The free tier gives a T4; bigger GPUs (L4/A100) need Colab Pro/Pro+ entitlement. SSH access depends on your runtime exposing the feature (it is bridged by the official [google-colab-cli](https://github.com/googlecolab/google-colab-cli); see its [SSH docs](https://github.com/googlecolab/google-colab-cli/blob/main/docs/06_ssh_access.md))
 * **Your own HPC** an account on any Slurm cluster you can reach over SSH — e.g. Duke DCC (`ssh <YOUR_NETID>@dcc-login.oit.duke.edu`) or UNC Longleaf (`ssh <onyen>@longleaf.unc.edu`) — linked with `./install.sh add`
 * **Your own workstation** SSH access to any GPU or CPU box you use (`ssh <user_name>@yourbox.univ.edu`), also linked with `./install.sh add`
 
@@ -259,6 +263,17 @@ Host hurricane
 
 NCShare uses the `ncshare-agent` and `ncshare-agent-gpu` blocks published at [userguide.ncshare.org/guides/ai](https://userguide.ncshare.org/guides/ai); the installer writes them verbatim with your username. They need `~/.ssh/sockets` to exist, with mode 700.
 
+Colab needs no ControlMaster — its alias is a ProxyCommand bridge through the official CLI (written by `setup-colab.sh`; needs an ed25519 or ecdsa key, since Colab rejects RSA):
+
+```sshconfig
+# Google Colab: bridged by google-colab-cli (absolute path required)
+Host colab-gpu
+  ProxyCommand /path/to/colab ssh --proxy-mode -s gpu
+  User root
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+```
+
 Warm a link by hand with `ssh hazel`, check one with `ascend-hazel --check`, and drop one with `ssh -O exit hazel`.
 
 ---
@@ -271,6 +286,7 @@ ascend-all                   # the router — or go straight to a specific launc
 cd <project> && ascend-hazel     # NCSU Hazel
 ascend-ncshare                   # NCShare
 ascend-hurricane                 # the MEAS GPU box
+ascend-colab                     # Google Colab GPU (requests a runtime if none is live)
 ascend-dcc / ascend-longleaf / ascend-<yourhpc>   # sites you linked with ./install.sh add
 ```
 
@@ -285,6 +301,8 @@ The rules each agent enforces per site:
 **NCShare.** The first command after an idle period can take about a minute while Slurm provisions the job. Wait it out rather than interrupting. `/work/<user>` is purged after seventy-five days.
 
 **hurricane.** The single GPU is shared by courtesy, so check `nvidia-smi` first and run one heavy job at a time. Long runs belong in `tmux`. Blackwell needs CUDA 12.8 or newer and `cu128` wheels.
+
+**Colab.** The runtime is ephemeral — it recycles on idle and absolute limits, so the agent checkpoints relentlessly and pulls results back to the laptop after every phase; the local repo is the source of truth. Runtime management is local (`colab new` / `colab stop`), never over ssh. Compute is metered: release the runtime (`ascend-colab --stop`) the moment the GPU phase is done.
 
 ---
 
@@ -330,6 +348,7 @@ common/mac/bin/            laptop-side paper retrieval helpers
 hazel/                     Hazel setup, deploy, launcher, and the hpc-slurm skill
 ncshare/                   NCShare setup, deploy, launcher, and skills
 hurricane/                 hurricane setup, deploy, launcher, and the gpu-local skill
+colab/                     Google Colab setup, launcher, and the colab-gpu skill
 custom/                    bring-your-own-site wizard, deploy, launcher template, generic skills
 web/                       ascend-web, the localhost browser chat UI
 docs/                      standalone install guides and figures

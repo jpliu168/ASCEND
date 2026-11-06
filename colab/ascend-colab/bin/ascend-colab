@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+# ASCEND-COLAB — Google Colab GPU as an ASCEND resource, driven from the Mac.
+#
+# The agent (Claude Code / Codex) runs LOCALLY with your Mac's skills, network
+# and login; GPU work is routed per-command to a Google Colab runtime over the
+# 'colab-gpu' ssh alias, which the official google-colab-cli bridges
+# (https://github.com/googlecolab/google-colab-cli). Like NCShare, but the
+# "cluster" is an ephemeral Colab VM: it recycles, so results come back here.
+#
+#   ascend-colab                    # start in the current directory
+#   ascend-colab -d ~/myproj        # start in a specific project
+#   ascend-colab --gpu A100         # request an A100 runtime (default: T4)
+#   ascend-colab --check            # test CLI + runtime + GPU and exit
+#   ascend-colab --stop             # release the Colab runtime and exit
+#   ascend-colab --codex            # skip the question: use Codex (OpenAI)
+#   ascend-colab --claude           # skip the question: use Claude Code
+#
+# Every launch shows the ASCEND banner, then asks which agent to use
+# (1: Claude Code, 2: Codex). Needs the google-colab-cli and the 'colab-gpu'
+# ssh alias — colab/setup-colab.sh creates both. SSH availability depends on
+# your runtime exposing the feature; the first use prompts for Google auth.
+# Written for macOS bash 3.2.
+set -Eeuo pipefail
+
+# Resolve the real script location even when invoked via the ~/.local/bin symlink
+SRC="$0"
+while [ -h "$SRC" ]; do
+  D="$(cd "$(dirname "$SRC")" && pwd)"
+  SRC="$(readlink "$SRC")"
+  case "$SRC" in /*) ;; *) SRC="$D/$SRC" ;; esac
+done
+BUNDLE="$(cd "$(dirname "$SRC")/.." && pwd)"
+
+SESSION="${ASCEND_COLAB_SESSION:-gpu}"
+GPU="${ASCEND_COLAB_GPU:-T4}"
+ALIAS="${ASCEND_COLAB_REMOTE:-colab-gpu}"
+WORKDIR="${ASCEND_COLAB_PROJECT_DIR:-$HOME/agents/colab/projects}"
+if [ -f "$PWD/AGENTS.md" ] || [ -f "$PWD/CLAUDE.md" ]; then WORKDIR="$PWD"; fi
+CHECK=0
+STOP=0
+AGENT_CHOICE=""
+ARGS=()
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -d) WORKDIR="$2"; shift 2 ;;
+    --gpu) GPU="$2"; shift 2 ;;
+    -s|--session) SESSION="$2"; shift 2 ;;
+    --check) CHECK=1; shift ;;
+    --stop) STOP=1; shift ;;
+    --claude) AGENT_CHOICE="claude"; shift ;;
+    --codex) AGENT_CHOICE="codex"; shift ;;
+    -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --) shift; while [ $# -gt 0 ]; do ARGS[${#ARGS[@]}]="$1"; shift; done ;;
+    *) ARGS[${#ARGS[@]}]="$1"; shift ;;
+  esac
+done
+
+b()  { printf '\033[38;5;31m%s\033[0m\n' "$*"; }
+dim(){ printf '\033[38;5;245m%s\033[0m\n' "$*"; }
+
+# google-colab-cli must be on PATH (setup-colab.sh installs it via uv).
+if ! command -v colab >/dev/null 2>&1; then
+  echo "the 'colab' CLI is not on PATH." >&2
+  echo "  Install it:   uv tool install google-colab-cli" >&2
+  echo "  Or run the ASCEND setup:   ./install.sh colab   (from the ASCEND clone)" >&2
+  exit 1
+fi
+
+if [ "$STOP" = "1" ]; then
+  echo "releasing Colab runtime (session '$SESSION')..."
+  colab stop -s "$SESSION"
+  exit 0
+fi
+
+# Make sure a runtime backs the alias. The ProxyCommand auto-creates one on
+# first connect, but requesting it explicitly keeps the GPU type in OUR hands
+# and surfaces the Google auth prompt in plain sight instead of mid-ssh.
+runtime_up(){ ssh -o BatchMode=yes -o ConnectTimeout=20 "$ALIAS" true 2>/dev/null; }
+if ! runtime_up; then
+  echo "no live Colab runtime behind '$ALIAS' — requesting one ($GPU, session '$SESSION')..."
+  echo "  (first use opens Google authentication; entitlement + availability decide the GPU)"
+  colab new -s "$SESSION" --gpu "$GPU" || {
+    echo "could not create a Colab runtime (auth? entitlement? quota?)." >&2
+    echo "  Try by hand:  colab new -s $SESSION --gpu $GPU   then re-run ascend-colab" >&2
+    exit 1
+  }
+  # the runtime takes a moment to expose sshd
+  TRIES=0
+  until runtime_up; do
+    TRIES=$((TRIES+1))
+    [ "$TRIES" -ge 12 ] && { echo "runtime created but '$ALIAS' is not answering ssh — check: colab ssh -s $SESSION" >&2; exit 1; }
+    sleep 5
+  done
+fi
+
+if [ "$CHECK" = "1" ]; then
+  echo "Checking the Colab runtime over '$ALIAS'..."
+  ssh "$ALIAS" 'hostname; nvidia-smi --query-gpu=name,memory.total,memory.used --format=csv,noheader 2>/dev/null || echo "nvidia-smi: none (CPU runtime?)"; python3 --version 2>/dev/null; df -h /content 2>/dev/null | tail -1; echo OK'
+  exit 0
+fi
+
+if [ ! -d "$WORKDIR" ]; then
+  echo "creating workdir: $WORKDIR"
+  mkdir -p "$WORKDIR" || { echo "cannot create workdir: $WORKDIR" >&2; exit 1; }
+fi
+
+printf '\033]0;ASCEND-COLAB — %s\007' "${WORKDIR##*/}"
+echo
+b '    ▄▀█ █▀ █▀▀ █▀▀ █▄░█ █▀▄ ▄▄ █▀▀ █▀█ █░░ ▄▀█ █▄▄'
+b '    █▀█ ▄█ █▄▄ ██▄ █░▀█ █▄▀ ░░ █▄▄ █▄█ █▄▄ █▀█ █▄█'
+echo
+printf '    \033[1mAI-powered Automation Scientific Computing and Discovery System\033[0m\n'
+dim "    Autonomous Scientific Computing Engine for Novel Discovery"
+echo
+dim "    workdir  $WORKDIR"
+GPULINE="$(ssh "$ALIAS" 'nvidia-smi --query-gpu=name,memory.total --format=csv,noheader' 2>/dev/null | head -1 || true)"
+dim "    runtime  Google Colab session '$SESSION' — ${GPULINE:-GPU unknown} (EPHEMERAL)"
+dim "    compute  ssh $ALIAS '<cmd>'   — one GPU, no scheduler, work runs in place"
+dim "    caveat   the VM recycles (idle/absolute limits): results come BACK to the Mac"
+dim "    release  ascend-colab --stop   (free the runtime when you are done)"
+echo
+dim "    Developed by NC State AI Hub for Science and OIT Advanced Computing team"
+dim "    contact   Dr. Paul Liu: jpliu@ncsu.edu"
+echo
+
+# Pick the agent CLI (Claude Code default / Codex), remembered per site.
+AGENTLIB="$BUNDLE/../../common/ascend/lib/agent-select.sh"
+if [ -f "$AGENTLIB" ]; then
+  . "$AGENTLIB"
+else
+  ASCEND_AGENT="${AGENT_CHOICE:-claude}"; case "$ASCEND_AGENT" in ask) ASCEND_AGENT=claude ;; esac
+  ASCEND_AGENT_LABEL="Claude Code"; [ "$ASCEND_AGENT" = codex ] && ASCEND_AGENT_LABEL="Codex"
+  agent_select() { :; }
+  agent_ensure_local() { command -v "$ASCEND_AGENT" >/dev/null 2>&1 || { echo "$ASCEND_AGENT is not on PATH." >&2; exit 1; }; }
+  agent_version_label() { printf '%s' "$ASCEND_AGENT_LABEL"; }
+fi
+agent_select colab "$AGENT_CHOICE"
+agent_ensure_local
+dim "    agent    $(agent_version_label)"
+echo
+
+# Ensure the project carries the ASCEND-COLAB instructions.
+if [ ! -f "$WORKDIR/AGENTS.md" ] && [ ! -f "$WORKDIR/CLAUDE.md" ]; then
+  sed -e "s/@@SESSION@@/$SESSION/g" -e "s/@@ALIAS@@/$ALIAS/g" \
+    "$BUNDLE/AGENTS-template.md" > "$WORKDIR/AGENTS.md"
+  dim "    (added AGENTS.md to this project from the ascend-colab template)"
+fi
+
+cd "$WORKDIR"
+exec "$ASCEND_AGENT" ${ARGS[@]+"${ARGS[@]}"}

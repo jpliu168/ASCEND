@@ -9,6 +9,7 @@
 #   ./install.sh hazel                     # NCSU Hazel only
 #   ./install.sh ncshare                   # NCShare only
 #   ./install.sh hurricane                 # MEAS single-GPU box only
+#   ./install.sh colab                     # Google Colab GPU (ephemeral, any Google account)
 #   ./install.sh add                       # link YOUR OWN HPC or workstation
 #                                          #   (any campus: UNC, Duke, ... or a lab box)
 #   ./install.sh router                    # just the ascend-all front door
@@ -47,12 +48,13 @@ case "$TARGET" in
   hazel)      bash "$HERE/hazel/setup-hazel.sh";          install_router ;;
   ncshare)    bash "$HERE/ncshare/setup.sh";              install_router ;;
   hurricane)  bash "$HERE/hurricane/setup-hurricane.sh";  install_router ;;
+  colab)      bash "$HERE/colab/setup-colab.sh";          install_router ;;
   add|custom) bash "$HERE/custom/setup-custom.sh";        install_router ;;
   router)     install_router ;;
   web)        bash "$HERE/web/install.sh" ;;
   -h|--help|help)
     sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-  *) die "unknown target '$TARGET' (expected: all, hazel, ncshare, hurricane, add, router, web)" ;;
+  *) die "unknown target '$TARGET' (expected: all, hazel, ncshare, hurricane, colab, add, router, web)" ;;
 esac
 
 . "$HERE/common/ascend/lib/ensure-path.sh"; ascend_ensure_path

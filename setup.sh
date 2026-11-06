@@ -49,16 +49,18 @@ while :; do
   echo "  1) Hazel (NCSU HPC, via the login node -- needs a Hazel account)"
   echo "  2) NCShare (needs an NCShare account)"
   echo "  3) hurricane (NC State MEAS single-GPU box -- needs an account on it)"
-  echo "  4) YOUR OWN site -- link any other HPC or workstation (UNC, Duke, a lab box, ...)"
-  echo "  5) done"
-  c="$(ask 'Choice [1-5]' 5)"
+  echo "  4) Google Colab GPU (any Google account -- ephemeral T4/A100 runtime over ssh)"
+  echo "  5) YOUR OWN site -- link any other HPC or workstation (UNC, Duke, a lab box, ...)"
+  echo "  6) done"
+  c="$(ask 'Choice [1-6]' 6)"
   case "$c" in
     1) bash "$HERE/hazel/setup-hazel.sh" && DONE="$DONE hazel" ;;
     2) bash "$HERE/ncshare/setup.sh"     && DONE="$DONE ncshare" ;;
     3) bash "$HERE/hurricane/setup-hurricane.sh" && DONE="$DONE hurricane" ;;
-    4) bash "$HERE/custom/setup-custom.sh" && DONE="$DONE custom-site" ;;
-    5|'') break ;;
-    *) echo "  1, 2, 3, 4 or 5." ;;
+    4) bash "$HERE/colab/setup-colab.sh" && DONE="$DONE colab" ;;
+    5) bash "$HERE/custom/setup-custom.sh" && DONE="$DONE custom-site" ;;
+    6|'') break ;;
+    *) echo "  1, 2, 3, 4, 5 or 6." ;;
   esac
 done
 

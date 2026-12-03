@@ -158,6 +158,13 @@ ascend-all "fine-tune a 7B model overnight on one GPU"   # or let the router pic
 
 In the laptop-driven arrangement the agent runs on your computer and drives the site per command over ssh (on a Slurm site the login node is used for scheduling and environment builds only; all compute goes through Slurm via `hpcrun`). In the remote arrangement it runs on the site itself — on a Slurm login node or directly on the workstation, where work runs in place. Re-run `./install.sh add` with the same name to update a site, or with a new name to add another. Custom launchers and per-site files live under `~/.ascend/sites/<name>/`, so a `git pull` of this clone updates the shared harness without touching your site registrations.
 
+### Example: Purdue Anvil (ACCESS)
+
+[Anvil](https://www.rcac.purdue.edu/anvil), Purdue's ACCESS cluster, was linked exactly this way: `./install.sh add` with site name `anvil`, a multiplexed `anvil` ssh alias, the laptop-driven arrangement, and Purdue RCAC's user guides (running jobs, file management, FAQs) as reference docs. The wizard detected Slurm, deployed the harness to `~/bin` on the login node, and registered the site — `ascend-anvil` launches it, `ascend-probe` and `ascend-all` include it, and it appears in the ASCEND-Web site picker.
+
+![ascend-anvil --check: link up, Slurm detected, harness tools deployed](docs/images/ascend-anvil-check.png)
+
+
 ---
 
 ## The front door

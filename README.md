@@ -89,6 +89,7 @@ To install exactly one arrangement without the menu:
 ./install.sh hurricane    # MEAS single-GPU box only
 ./install.sh colab        # Google Colab GPU (any Google account, ephemeral runtime)
 ./install.sh add          # link YOUR OWN HPC or workstation (any campus)
+                          #   e.g. Purdue Anvil -> ascend-anvil, Duke DCC -> ascend-dcc
 ./install.sh router       # just the ascend-all front door
 ./install.sh web          # ascend-web, the browser chat UI (see "Web interface" below)
 ./install.sh all          # the interactive menu (default)
@@ -110,6 +111,7 @@ ascend-hazel --check        # socket probe, login node, Slurm, tools
 ascend-ncshare --check      # both proxy aliases end to end
 ascend-hurricane --check    # box, GPU, claude, tmux
 ascend-colab --check        # requests/reuses a Colab runtime, shows its GPU
+ascend-anvil --check        # same for every site from ./install.sh add (ascend-dcc, ...)
 ascend-all                  # the router: probe and recommendation
 ```
 
@@ -125,6 +127,7 @@ ascend-all                  # the router: probe and recommendation
 | `ascend-ncshare` | NCShare (Duke/NC State) | your laptop | the `ncshare-agent` and `ncshare-agent-gpu` proxy aliases, which provision or reuse a Slurm job per command |
 | `ascend-hurricane` | MEAS single-GPU box (RTX PRO 6000 Blackwell, about 98 GB) | your laptop | direct SSH; no scheduler, so work runs in place, one heavy job at a time |
 | `ascend-colab` | Google Colab GPU (T4 free tier; L4/A100 by entitlement) | your laptop | SSH over the official [google-colab-cli](https://github.com/googlecolab/google-colab-cli) bridge (`colab-gpu` alias); ephemeral runtime — no scheduler, results sync back |
+| `ascend-anvil`* | Purdue Anvil (ACCESS) | your laptop | `./install.sh add` with an `anvil` ssh alias; login node for scheduling and environment builds only, all compute inside Slurm |
 | `ascend-dcc`* | Duke DCC | your laptop or the DCC login node | `./install.sh add` with `dcc-login.oit.duke.edu`; multiplexed SSH, all compute inside Slurm |
 | `ascend-longleaf`* | UNC Longleaf | your laptop or the Longleaf login node | `./install.sh add` with `longleaf.unc.edu`; multiplexed SSH, all compute inside Slurm |
 | `ascend-<yourhpc>`* | your own HPC or workstation | your laptop or the machine itself (you choose during setup) | `./install.sh add` — the wizard creates the multiplexed alias, detects Slurm/GPU/CPU, and deploys the harness |
@@ -226,7 +229,7 @@ You need an account on at least one resource before installing:
 * **NCShare** an NCShare username with a `/work/<user>` directory
 * **hurricane** an account on the box (NC State MEAS)
 * **Google Colab** any Google account — no campus account at all. The free tier gives a T4; bigger GPUs (L4/A100) need Colab Pro/Pro+ entitlement. SSH access depends on your runtime exposing the feature (it is bridged by the official [google-colab-cli](https://github.com/googlecolab/google-colab-cli); see its [SSH docs](https://github.com/googlecolab/google-colab-cli/blob/main/docs/06_ssh_access.md))
-* **Your own HPC** an account on any Slurm cluster you can reach over SSH — e.g. Duke DCC (`ssh <YOUR_NETID>@dcc-login.oit.duke.edu`) or UNC Longleaf (`ssh <onyen>@longleaf.unc.edu`) — linked with `./install.sh add`
+* **Your own HPC** an account on any Slurm cluster you can reach over SSH — e.g. Purdue Anvil (an [ACCESS](https://allocations.access-ci.org/) allocation, `ssh <access-user>@anvil.rcac.purdue.edu`), Duke DCC (`ssh <YOUR_NETID>@dcc-login.oit.duke.edu`), or UNC Longleaf (`ssh <onyen>@longleaf.unc.edu`) — linked with `./install.sh add`
 * **Your own workstation** SSH access to any GPU or CPU box you use (`ssh <user_name>@yourbox.univ.edu`), also linked with `./install.sh add`
 
 If you're setting up Hazel, read NC State's own docs first: the [Hazel Slurm QuickStart guide](https://hpc.ncsu.edu/QuickStart/QuickStart-slurm.php) and Hazel's [Acceptable Use Policy](https://hpc.ncsu.edu/Accounts/GetAccess.php). This harness enforces the operational rules (login-node use, typed gres, storage locations) day to day but does not replace either document.
@@ -294,7 +297,7 @@ cd <project> && ascend-hazel     # NCSU Hazel
 ascend-ncshare                   # NCShare
 ascend-hurricane                 # the MEAS GPU box
 ascend-colab                     # Google Colab GPU (requests a runtime if none is live)
-ascend-dcc / ascend-longleaf / ascend-<yourhpc>   # sites you linked with ./install.sh add
+ascend-anvil / ascend-dcc / ascend-<yourhpc>      # sites you linked with ./install.sh add
 ```
 
 Every launcher prints its banner and then asks which agent drives the session — 1) Claude Code or 2) Codex (skip the question with `--claude` / `--codex`).

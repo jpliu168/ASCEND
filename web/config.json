@@ -31,6 +31,14 @@
       "label": "Local (this computer)",
       "dir": "~/agents/web-projects/local",
       "note": "Plain Claude Code on this machine, no HPC."
+    },
+    {
+      "name": "anvil",
+      "label": "anvil (Slurm cluster, laptop-driven)",
+      "dir": "~/agents/custom/projects-anvil/web",
+      "note": "custom site over the 'anvil' ssh alias",
+      "term_cmd": "ssh anvil",
+      "queue_cmd": "ssh anvil 'squeue -u $USER -h -o \"%i|%T|%M|%j\"'"
     }
   ]
 }
